@@ -1,0 +1,401 @@
+body{
+    background: linear-gradient(to bottom right, #667eea, #764ba2);
+    margin: 0;
+    padding: 0;
+
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.container {
+    display: flex;
+    margin: 0% !important;
+    width: 100% !important;
+    height: 100vh;
+    padding-left: 0px !important;
+    padding-right: 0px !important ;
+    border-radius: 30px;
+    overflow: hidden;
+}
+/*aside*/
+
+.user-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%; 
+  background: linear-gradient(to bottom right, #667eea, #764ba2);
+  color: #0E1115;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  box-shadow: 0 0 8px rgba(0,255,255,0.4);
+}
+
+.sidebar {
+    width: 220px;
+    background-color: #171C23;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #ddd;
+}
+
+.user-profile {
+    padding: 20px;
+    background-color: #0E1115;
+    position: relative;
+}
+
+.profile-header h2 {
+    font-size: 12px;
+    color: #667eea;
+    margin-bottom: 5px;
+    font-weight: normal;
+}
+
+.username {
+    font-size: 14px;
+    color: #764ba2;
+    font-weight: 500;
+}
+
+.copy-btn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 5px;
+    color: #CC0060;
+}
+
+.copy-btn:hover {
+    color: #00FFFF;
+}
+
+.search-section {
+    padding: 15px;
+    background-color: #0E1115;
+}
+
+.search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.search-icon {
+    position: absolute;
+    left: 10px;
+    color: #666;
+}
+
+.search-box input {
+    width: 100%;
+    padding: 8px 10px 8px 35px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    outline: none;
+}
+.search{
+    background-color: #fff;
+    color: #000;
+}
+.search-input::placeholder {
+    color: #667eea; /* Cambia "gray" por cualquier color que quieras */
+    opacity: 1;  /* Asegura que el color se vea igual en todos los navegadores */
+}
+.search-box input:focus {
+    border-color: #999;
+}
+
+.tabs {
+    display: flex;
+    background-color: #0E1115;
+    border: 1px solid #ddd;
+}
+
+.tab-btn {
+    flex: 1;
+    padding: 12px 10px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 13px;
+    color: #cbd5e0;
+    border-bottom: 2px solid transparent;
+}
+
+.tab-btn.active {
+    color: #cbd5e0;
+    border-bottom-color: #333;
+    font-weight: 500;
+}
+
+.tab-btn:hover {
+    background-color: #333333;
+    color: #e2e8f0;
+}
+
+.user-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+}
+
+.user-list ul {
+    list-style: none;
+}
+/*lista*/
+.user-badge {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(to bottom right, #667eea, #764ba2);
+    color: white;
+    font-weight: bold;
+    font-size: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.user-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+
+    padding: 12px;
+    margin-bottom: 5px;
+    border-radius: 4px;
+    cursor: pointer;
+    
+}
+
+.user-item:hover {
+    background-color: #333333;
+    color: #e2e8f0;  
+}
+
+.user-item:hover .user-label {
+    color: #e2e8f0;   
+}
+.user-label {
+    font-size: 14px;
+    color: #cbd5e0;
+}
+/*aside*/
+/*Chat*/
+.empty-chat {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  text-align: center;
+  color: #aaa;
+  font-size: 1.1rem;
+  opacity: 0.8;
+}
+
+.empty-chat h2 {
+  color: #764ba2;
+  margin-bottom: 10px;
+}
+
+.chat-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background-color: #171C23;
+    color: #E5E5E5;
+    height: 100%;
+}
+
+.chat-header {
+    display: flex;
+    padding: 20px;
+    background-color: #0E1115;
+    
+    /*border-bottom: 1px solid #ccc;*/
+}
+
+.chat-header h1 {
+    font-size: 16px;
+    font-weight: 500;
+    color: #764ba2;
+}
+
+.chat-messages {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    background-color: #171C23;
+    /*background: #00FFFF;
+    background: linear-gradient(0deg,rgba(0, 255, 255, 1) 0%, rgba(204, 0, 96, 1) 100%);*/
+}
+
+.message {
+    max-width: 60%;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.message-foreign {
+    align-self: flex-start;
+    background-color: #667eea;
+    color: #000;
+}
+
+.message-local {
+    align-self: flex-end;
+    background-color: #764ba2;
+    color: #000;
+}
+
+.chat-input-section {
+    padding: 20px;
+    background-color: #171C23;
+}
+
+.message-form {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.message-input {
+    flex: 1;
+    padding: 12px 15px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+    outline: none;
+    background-color: #fff;
+    /*background: linear-gradient(to bottom right, #667eea, #764ba2);*/
+    color: #000;
+}
+.message-input::placeholder {
+    color: #667eea; /* Cambia "gray" por cualquier color que quieras */
+    opacity: 1;  /* Asegura que el color se vea igual en todos los navegadores */
+}
+
+.message-input:focus {
+    border-color: #999;
+}
+
+.send-btn {
+    padding: 10px 15px;
+    background-color: #667eea;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+/*chat*/
+.send-btn:hover {
+    background-color: #764ba2;
+}
+
+.send-btn:active {
+    transform: scale(0.95);
+}
+
+.user-list::-webkit-scrollbar,
+.chat-messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+.user-list::-webkit-scrollbar-thumb,
+.chat-messages::-webkit-scrollbar-thumb {
+    background-color: #ccc;
+    border-radius: 3px;
+}
+
+.user-list::-webkit-scrollbar-thumb:hover,
+.chat-messages::-webkit-scrollbar-thumb:hover {
+    background-color: #999;
+}
+/*responsivo*/
+.back-btn {
+    display: none;
+    background: linear-gradient(to bottom right, #667eea, #764ba2); 
+    border: 0;
+    width: 40px;   
+    height: 40px; 
+    border-radius: 100%;
+    color: #000;
+    font-size: 1.4rem;
+    margin-right: 10px;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.back-btn:hover {
+  color: #667eea;
+}
+
+/* 🔹 Solo afecta a pantallas pequeñas */
+@media (max-width: 768px) {
+    .back-btn {
+        display: inline-flex;
+    }
+  .container {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    width: 100%;
+    height: 100vh;
+    position: absolute;
+    top: 0;
+    left: 0;
+    background-color: #171C23;
+    transition: transform 0.3s ease-in-out;
+  }
+
+  .chat-main {
+    width: 100%;
+    height: 100vh;
+    position: absolute;
+    top: 0;
+    left: 0;
+    background-color: #0E1115;
+    transition: transform 0.3s ease-in-out;
+  }
+
+  /* Por defecto: solo se ve la lista de amigos */
+  .chat-main {
+    transform: translateX(100%);
+  }
+
+  /* Cuando el chat está activo, muestra el chat y oculta la lista */
+  .container.chat-active .sidebar {
+    transform: translateX(-100%);
+  }
+
+  .container.chat-active .chat-main {
+    transform: translateX(0);
+  }
+
+  /* Mostrar el botón atrás solo en modo móvil */
+  .back-btn {
+    display: inline-block;
+  }
+}
