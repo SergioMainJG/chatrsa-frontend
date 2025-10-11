@@ -1,3 +1,5 @@
+import type { Message } from "./message.service"
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
 export type User = {
@@ -7,13 +9,13 @@ export type User = {
 }
 
 export type LoginResponse = {
-  user: string
+  user: User
   token: string
-  messages: string[]
+  messages: Message[]
 }
 
 export type RegisterResponse = {
-  user: string
+  user: User
   token: string
 }
 

@@ -69,34 +69,29 @@ const router = createRouter({
 
 // Guard global para proteger rutas
 router.beforeEach((to, from, next) => {
-  console.log('🛣️  Router guard - Navegando de', from.path, 'a', to.path)
-
   const authStore = useAuthStore()
-
-  // Verificar autenticación
   const isAuthenticated = authStore.verifyToken()
 
-  console.log('🔐 Estado de autenticación:', isAuthenticated)
-  console.log('👤 Usuario en store:', authStore.username)
-  console.log('🎫 Token en store:', authStore.token ? 'Presente' : 'Ausente')
-
-  // Si la ruta requiere autenticación
-  if (to.meta.requiresAuth && !isAuthenticated) {
-    console.log('❌ Ruta requiere auth pero usuario no autenticado')
-    console.log('🔄 Redirigiendo a login')
-    next({ name: 'login' })
-    return
+  // Si la ruta requiere auth
+  if (to.meta.requiresAuth) {
+    if (!isAuthenticated) {
+      next({ name: 'login' })
+      return
+    }
   }
 
-  // Si la ruta requiere ser invitado (no autenticado)
-  if (to.meta.requiresGuest && isAuthenticated) {
-    console.log('✅ Usuario autenticado intentando acceder a ruta de invitado')
-    console.log('🔄 Redirigiendo a chat principal')
-    next({ name: 'user-home', params: { username: authStore.username } })
-    return
+  // Si la ruta es para invitados
+  if (to.meta.requiresGuest) {
+    if (isAuthenticated && authStore.username) {
+      next({
+        name: 'user-home',
+        params: { username: authStore.username },
+        replace: true  // Usar replace en lugar de push
+      })
+      return
+    }
   }
 
-  console.log('✅ Permitiendo navegación')
   next()
 })
 

@@ -264,7 +264,7 @@ const handleLogin = async () => {
 
     // Verificar si es una respuesta de error
     if ('error' in res) {
-      console.log('❌ Error detectado:', res.error)
+      // console.log('❌ Error detectado:', res.error)
       hasError.value = true
       isShaking.value = true
 
@@ -285,20 +285,26 @@ const handleLogin = async () => {
     }
 
     // Si llegamos aquí, es LoginResponse
-    //console.log('✅ Login exitoso, guardando datos...')
-    console.log('Token:', res.token)
-    console.log('Usuario:', res.user)
+    // console.log('✅ Login exitoso, guardando datos...')
+    // console.log('Token:', res.token)
+    // console.log('Usuario:', res.user)
 
     // Guardar datos de autenticación
-    authStore.setAuth(res.token, res.user, res.messages || [])
-
-    //console.log('✅ Datos guardados en store')
-    console.log('Store isAuthenticated:', authStore.isAuthenticated)
-    console.log('Store username:', authStore.username)
+    authStore.setAuth(res.token, res.user.name, res.messages || [])
+    // Después de authStore.setAuth(res.token, res.user, res.messages || [])
+    if (authStore.verifyToken()) {
+      await router.push(`/u/${res.user.name}`)
+    } else {
+      hasError.value = true
+      errorMessage.value = 'Error de autenticación. Por favor, intenta de nuevo.'
+    }
+    // console.log('✅ Datos guardados en store')
+    //console.log('Store isAuthenticated:', authStore.isAuthenticated)
+    //console.log('Store username:', authStore.username)
 
     // Redirigir al chat
     //console.log('🔄 Redirigiendo a:', `/u/${res.user}`)
-    await router.push(`/u/${res.user}`)
+    await router.replace(`/u/${res.user}`)
     //console.log('✅ Redirección completada')
   } catch (error) {
     console.error('💥 Error capturado:', error)
@@ -311,7 +317,7 @@ const handleLogin = async () => {
     }, 500)
   } finally {
     isLoading.value = false
-    //console.log('🏁 Proceso de login finalizado')
+    // console.log('🏁 Proceso de login finalizado')
   }
 }
 </script>

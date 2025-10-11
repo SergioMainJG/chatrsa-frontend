@@ -1,3 +1,4 @@
+import type { Message } from '@/services/message.service'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -31,8 +32,9 @@ export const useAuthStore = defineStore('auth', () => {
   // Estado
   const token = ref<string | null>(localStorage.getItem('token'))
   const username = ref<string | null>(localStorage.getItem('username'))
-  const messages = ref<string[]>(JSON.parse(localStorage.getItem('messages') || '[]'))
+  const messages = ref<Message[]>(JSON.parse(localStorage.getItem('messages') || '[]'))
 
+  console.log(username)
   // Computed
   const isAuthenticated = computed(() => {
     if (!token.value) return false
@@ -65,23 +67,23 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   // Acciones
-  const setAuth = (newToken: string, newUsername: string, newMessages: string[] = []) => {
-    console.log('💾 Guardando auth en store...')
-    console.log('Token:', newToken)
-    console.log('Username:', newUsername)
+  const setAuth = (newToken: string, newUsername: string, newMessages: Message[] = []) => {
+    //console.log('💾 Guardando auth en store...')
+    //console.log('Token:', newToken)
+    //console.log('Username:', newUsername)
 
     token.value = newToken
     username.value = newUsername
     messages.value = newMessages
-
     // Guardar en localStorage
     localStorage.setItem('token', newToken)
     localStorage.setItem('username', newUsername)
     localStorage.setItem('messages', JSON.stringify(newMessages))
+    //console.log(localStorage.getItem('newUsername'))
 
-    console.log('✅ Auth guardado exitosamente')
-    console.log('LocalStorage token:', localStorage.getItem('token'))
-    console.log('LocalStorage username:', localStorage.getItem('username'))
+    //console.log('✅ Auth guardado exitosamente')
+    //console.log('LocalStorage token:', localStorage.getItem('token'))
+    //console.log('LocalStorage username:', localStorage.getItem('username'))
   }
 
   const logout = () => {
@@ -95,41 +97,32 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('messages')
   }
 
-  const updateMessages = (newMessages: string[]) => {
+  const updateMessages = (newMessages: Message[]) => {
     messages.value = newMessages
     localStorage.setItem('messages', JSON.stringify(newMessages))
   }
 
   const verifyToken = (): boolean => {
-    console.log('🔍 Verificando token...')
-
-    if (!token.value) {
-      console.log('❌ No hay token')
-      return false
-    }
-
-    console.log('🎫 Token presente:', token.value.substring(0, 20) + '...')
+    if (!token.value) return false
 
     const decoded = decodeJWT(token.value)
     if (!decoded) {
-      console.log('❌ Token no se pudo decodificar')
       logout()
       return false
     }
-
-    console.log('✅ Token decodificado:', decoded)
 
     const currentTime = Math.floor(Date.now() / 1000)
-    console.log('⏰ Tiempo actual:', currentTime)
-    console.log('⏰ Token expira:', decoded.exp)
-
     if (decoded.exp && decoded.exp < currentTime) {
-      console.log('❌ Token expirado')
       logout()
       return false
     }
 
-    console.log('✅ Token válido')
+    // Verificación adicional del username
+    if (!username.value) {
+      logout()
+      return false
+    }
+
     return true
   }
 
