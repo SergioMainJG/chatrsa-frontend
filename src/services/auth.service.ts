@@ -1,75 +1,167 @@
-const API_BASE_URL = `http://localhost:3000/api`
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
 
-type User = {
-  id: number;
-  name: string;
-  passwor: string;
+export type User = {
+  id: number
+  name: string
+  password: string
 }
 
-type HealthResponse = {
-  onlineUsers: Array<User>;
-  status: "ok" | undefined;
-  timestamp: string;
+export type LoginResponse = {
+  user: string
+  token: string
+  messages: string[]
 }
 
-export const healthServerStatus = async (): Promise<boolean> => {
-  const res = await fetch(`${API_BASE_URL}/health`);
-  if (!res.ok) return false;
-  const { status } = await res.json() as HealthResponse;
-  return status === "ok"
-    ? true
-    : false;
+export type RegisterResponse = {
+  user: string
+  token: string
 }
-export const loginAuth = async (name: string, password: string) => {
+
+export type ErrorResponse = {
+  error: string
+}
+
+export const loginAuth = async (
+  name: string,
+  password: string
+): Promise<LoginResponse | ErrorResponse> => {
   try {
+    console.log('🔐 Intentando login para:', name)
+
     const res = await fetch(`${API_BASE_URL}/auth/login`, {
-      method: "POST",
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ name, password }),
-    });
-    const body = await res.json();
+    })
+
+    console.log('📡 Respuesta del servidor:', res.status)
+
+    const body = await res.json()
+    console.log('📦 Body de respuesta:', body)
+
+    // Manejo específico de errores según el status
     if (res.status === 401) {
-      return { error: body.error as string }
+      console.log('❌ Error 401: Credenciales inválidas')
+      return {
+        error: body.error || 'Credenciales inválidas'
+      } as ErrorResponse
     }
+
     if (res.status === 500) {
-      return { error: `Tenemos un problema con nuestros servicios! Lo lamentamos, intenta más tarde` }
+      console.log('❌ Error 500: Problema del servidor')
+      return {
+        error: 'Tenemos un problema con nuestros servicios. Lo lamentamos, intenta más tarde.',
+      } as ErrorResponse
     }
+
+    if (!res.ok) {
+      console.log('❌ Error:', res.status)
+      return {
+        error: body.error || 'Error desconocido al iniciar sesión',
+      } as ErrorResponse
+    }
+
+    // Validar que la respuesta tenga los campos esperados
+    if (!body.user || !body.token) {
+      console.log('❌ Respuesta inválida del servidor')
+      return {
+        error: 'Respuesta inválida del servidor',
+      } as ErrorResponse
+    }
+
+    console.log('✅ Login exitoso para:', body.user)
     return {
-      user: body.user as string,
-      token: body.token as string,
-      messages: body.messages as string[],
+      user: body.user,
+      token: body.token,
+      messages: body.messages || [],
+    } as LoginResponse
+  } catch (error) {
+    console.error('❌ Error en loginAuth:', error)
+    return {
+      error: 'Error de conexión. Verifica tu conexión a internet e intenta nuevamente.',
+    } as ErrorResponse
+  }
+}
+
+export const registerAuth = async (
+  name: string,
+  password: string
+): Promise<RegisterResponse | ErrorResponse> => {
+  try {
+    // Validaciones del lado del cliente
+    if (!name || name.trim().length < 3) {
+      return {
+        error: 'El nombre de usuario debe tener al menos 3 caracteres',
+      }
+    }
+
+    if (!password || password.length < 6) {
+      return {
+        error: 'La contraseña debe tener al menos 6 caracteres',
+      }
+    }
+
+    const res = await fetch(`${API_BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: name.trim(), password }),
+    })
+
+    const body = await res.json()
+
+    // Manejo específico de errores según el status
+    if (res.status === 400) {
+      return {
+        error: body.error || `El nombre de usuario "${name}" ya existe. Prueba con otro.`,
+      }
+    }
+
+    if (res.status === 500) {
+      return {
+        error: 'Tenemos un problema con nuestros servicios. Lo lamentamos, intenta más tarde.',
+      }
+    }
+
+    if (!res.ok) {
+      return {
+        error: body.error || 'Error desconocido al registrar usuario',
+      }
+    }
+
+    // Validar que la respuesta tenga los campos esperados
+    if (!body.user || !body.token) {
+      return {
+        error: 'Respuesta inválida del servidor',
+      }
+    }
+
+    return {
+      user: body.user,
+      token: body.token,
     }
   } catch (error) {
+    console.error('Error en registerAuth:', error)
     return {
-      error: "There's an unknown error"
+      error: 'Error de conexión. Verifica tu conexión a internet e intenta nuevamente.',
     }
   }
 }
-export const registerAuth = async (name: string, password: string) => {
-  try {
-    const res = await fetch(`${API_BASE_URL}/auth/register`, {
-      method: "POST",
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ name, password }),
-    });
-    const body = await res.json();
-    if (res.status === 400) {
-      return { error: `El nombre de usuario "${name}" ya existe! Prueba con otro` }
-    }
-    if (res.status === 500) {
-      return { error: `Tenemos un problema con nuestros servicios! Lo lamentamos, intenta más tarde` }
-    }
-    return {
-      user: body.user as string,
-      token: body.token as string,
-    }
-  } catch (error) {
-    return {
-      error: `Tenemos un problema con nuestros servicios! Lo lamentamos, intenta más tarde`
-    }
+
+// Función auxiliar para verificar si una respuesta es un error
+export const isErrorResponse = (
+  response: LoginResponse | RegisterResponse | ErrorResponse
+): response is ErrorResponse => {
+  return 'error' in response
+}
+
+// Función para obtener el encabezado de autorización
+export const getAuthHeader = (token: string): HeadersInit => {
+  return {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
   }
 }

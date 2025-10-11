@@ -1,41 +1,56 @@
 <template>
-  <div class="login-container" :class="{ shake: isShaking }">
-    <h2>Iniciar Sesión</h2>
+  <div class="auth-wrapper">
+    <div class="login-container" :class="{ shake: isShaking }">
+      <h2>Iniciar Sesión</h2>
 
-    <form @submit.prevent="handleLogin">
-      <div class="input-group">
-        <label for="username">Usuario</label>
-        <input
-          v-model="username"
-          type="text"
-          id="username"
-          placeholder="Ingresa tu usuario"
-          required
-        />
-      </div>
+      <form @submit.prevent="handleLogin">
+        <div class="input-group">
+          <label for="username">Usuario</label>
+          <input
+            v-model="username"
+            type="text"
+            id="username"
+            placeholder="Ingresa tu usuario"
+            required
+          />
+        </div>
 
-      <div class="input-group">
-        <label for="password">Contraseña</label>
-        <input
-          v-model="password"
-          type="password"
-          id="password"
-          placeholder="Ingresa tu contraseña"
-          required
-        />
-      </div>
-      <button type="submit" class="login-button">Iniciar Sesión</button>
-      <div v-if="hasError" class="error-message" id="errorMessage">
-        ¡Usuario o contraseña incorrectos!
-      </div>
-    </form>
+        <div class="input-group">
+          <label for="password">Contraseña</label>
+          <input
+            v-model="password"
+            type="password"
+            id="password"
+            placeholder="Ingresa tu contraseña"
+            required
+          />
+        </div>
 
-    <div class="signup-link">
-      ¿No tienes una cuenta? <RouterLink to="/signup"> Regístrate aquí</RouterLink>
+        <button type="submit" class="login-button" :disabled="isLoading">
+          {{ isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión' }}
+        </button>
+
+        <div v-if="hasError" class="error-message">
+          {{ errorMessage }}
+        </div>
+      </form>
+
+      <div class="signup-link">
+        ¿No tienes una cuenta? <RouterLink to="/signup">Regístrate aquí</RouterLink>
+      </div>
     </div>
   </div>
 </template>
-<style>
+
+<style scoped>
+.auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
 .login-container {
   background: white;
   padding: 40px 30px;
@@ -45,58 +60,12 @@
   max-width: 450px;
   text-align: center;
   transition: all 0.3s ease;
-}
-
-.logo {
-  width: 70px;
-  height: 70px;
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  border-radius: 50%;
-  margin: 0 auto 25px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 22px;
-  font-weight: bold;
-  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+  animation: fadeIn 0.6s ease-out;
 }
 
 .input-group {
   margin-bottom: 20px;
   text-align: left;
-}
-
-.password-options {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 25px;
-  font-size: 14px;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.remember-me {
-  display: flex;
-  align-items: center;
-}
-
-.remember-me input {
-  margin-right: 8px;
-  transform: scale(1.1);
-}
-
-.forgot-password {
-  color: #667eea;
-  text-decoration: none;
-  font-weight: 600;
-  transition: color 0.3s;
-}
-
-.forgot-password:hover {
-  color: #764ba2;
-  text-decoration: underline;
 }
 
 .login-button {
@@ -113,13 +82,18 @@
   box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
 }
 
-.login-button:hover {
+.login-button:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(102, 126, 234, 0.6);
 }
 
-.login-button:active {
+.login-button:active:not(:disabled) {
   transform: translateY(0);
+}
+
+.login-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .signup-link {
@@ -143,70 +117,16 @@
 .error-message {
   color: #e74c3c;
   margin-top: 15px;
-  display: none;
   font-size: 14px;
   font-weight: 500;
+  background: #fde8e8;
+  padding: 10px;
+  border-radius: 5px;
+  animation: slideDown 0.3s ease-out;
 }
 
-@media (max-width: 768px) {
-  .login-container {
-    padding: 30px 25px;
-    border-radius: 15px;
-    max-width: 400px;
-  }
-  .logo {
-    width: 60px;
-    height: 60px;
-    font-size: 20px;
-  }
-  .login-button {
-    padding: 14px;
-    font-size: 15px;
-  }
-}
-
-@media (max-width: 480px) {
-  .login-container {
-    padding: 25px 20px;
-    border-radius: 12px;
-    max-width: 100%;
-  }
-
-  .logo {
-    width: 55px;
-    height: 55px;
-    font-size: 18px;
-    margin-bottom: 20px;
-  }
-  .input-group {
-    margin-bottom: 15px;
-  }
-  .password-options {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-    margin-bottom: 20px;
-  }
-
-  .login-button {
-    padding: 13px;
-    font-size: 14px;
-    border-radius: 8px;
-  }
-
-  .signup-link {
-    font-size: 13px;
-    margin-top: 20px;
-  }
-}
-
-@media (max-width: 320px) {
-  .login-container {
-    padding: 20px 15px;
-  }
-  .login-button {
-    padding: 12px;
-  }
+.shake {
+  animation: shake 0.5s ease-in-out;
 }
 
 @keyframes shake {
@@ -233,15 +153,50 @@
   }
 }
 
-.login-container {
-  animation: fadeIn 0.6s ease-out;
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+@media (max-width: 768px) {
+  .login-container {
+    padding: 30px 25px;
+    border-radius: 15px;
+    max-width: 400px;
+  }
+
+  .login-button {
+    padding: 14px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-container {
+    padding: 25px 20px;
+    border-radius: 12px;
+    max-width: 100%;
+  }
+
+  .input-group {
+    margin-bottom: 15px;
+  }
+
+  .login-button {
+    padding: 13px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  .signup-link {
+    font-size: 13px;
+    margin-top: 20px;
   }
 }
 
@@ -276,52 +231,87 @@
     color: #a0aec0;
   }
 }
-
-.shake {
-  animation: shake 0.5s ease-in-out;
-}
-
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-8px);
-  }
-  75% {
-    transform: translateX(8px);
-  }
-}
 </style>
+
 <script setup lang="ts">
-import { loginAuth } from '@/services/auth.service'
 import { ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { loginAuth } from '@/services/auth.service'
+import { useAuthStore } from '@/stores/auth.store'
+
+const router = useRouter()
+const authStore = useAuthStore()
 
 const username = ref('')
 const password = ref('')
 const hasError = ref(false)
+const errorMessage = ref('')
 const isShaking = ref(false)
+const isLoading = ref(false)
 
 const handleLogin = async () => {
-  const res = await loginAuth(username.value, password.value)
-  if (res.error) {
-    if (res.error === 'Invalid credentials') alert('El nombre de usuario no coincide')
-    if (res.error === 'Invalid credentials, password is wrong') alert('La contraseña no coincide')
-    return
-  }
-  alert('Accediste')
-}
-// if (username.value === 'blah blah' && password.value === 'jasja') {
-// alert('¡Login exitoso! Bienvenido.')
-// hasError.value = false
-// } else {
-// hasError.value = true
-// isShaking.value = true
-// setTimeout(() => {
-// isShaking.value = false
-// }, 500)
-// }
+  hasError.value = false
+  errorMessage.value = ''
+  isShaking.value = false
+  isLoading.value = true
 
-// useCheckHealth()
+  console.log('🚀 Iniciando login...')
+
+  try {
+    const res = await loginAuth(username.value, password.value)
+
+    console.log('📥 Respuesta recibida:', res)
+
+    // Verificar si es una respuesta de error
+    if ('error' in res) {
+      console.log('❌ Error detectado:', res.error)
+      hasError.value = true
+      isShaking.value = true
+
+      if (res.error === 'Invalid credentials') {
+        errorMessage.value = 'El nombre de usuario no coincide'
+      } else if (res.error === 'Invalid credentials, password is wrong') {
+        errorMessage.value = 'La contraseña no coincide'
+      } else {
+        errorMessage.value = res.error
+      }
+
+      setTimeout(() => {
+        isShaking.value = false
+      }, 500)
+
+      isLoading.value = false
+      return
+    }
+
+    // Si llegamos aquí, es LoginResponse
+    //console.log('✅ Login exitoso, guardando datos...')
+    console.log('Token:', res.token)
+    console.log('Usuario:', res.user)
+
+    // Guardar datos de autenticación
+    authStore.setAuth(res.token, res.user, res.messages || [])
+
+    //console.log('✅ Datos guardados en store')
+    console.log('Store isAuthenticated:', authStore.isAuthenticated)
+    console.log('Store username:', authStore.username)
+
+    // Redirigir al chat
+    //console.log('🔄 Redirigiendo a:', `/u/${res.user}`)
+    await router.push(`/u/${res.user}`)
+    //console.log('✅ Redirección completada')
+  } catch (error) {
+    console.error('💥 Error capturado:', error)
+    hasError.value = true
+    errorMessage.value = 'Error de conexión. Intenta más tarde.'
+    isShaking.value = true
+
+    setTimeout(() => {
+      isShaking.value = false
+    }, 500)
+  } finally {
+    isLoading.value = false
+    //console.log('🏁 Proceso de login finalizado')
+  }
+}
 </script>
