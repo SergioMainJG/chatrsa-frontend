@@ -1,33 +1,31 @@
 // src/composables/useChatSocket.ts
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { ensureSocket, getSocket } from '@/services/socket' // ⬅️ usa la conexión global
+import { ensureSocket, getSocket } from '@/services/socket'
 import type { Message } from '@/types/message.types'
 import type {
   OnlineUsersResponse,
   PendingMessagesResponse,
   NewMessageResponse,
   GetOnlineUsersRequest,
-} from '@/types/message.types' // tipos WS        // :contentReference[oaicite:4]{index=4}
-import { encryptWithPublicKey, decryptWithPrivateKey } from '@/auth/chat/useCrypto' // :contentReference[oaicite:5]{index=5}
+} from '@/types/message.types'
+import { encryptWithPublicKey, decryptWithPrivateKey } from '@/auth/chat/useCrypto'
 
 type KeyResolver = (userName: string) => Promise<string | null>
 type MyPrivateKeyProvider = () => Promise<string | null>
 
 export function useChatSocket(opts: {
   token: string
-  baseUrl?: string // VITE_WS_BASE_URL, ej: ws://localhost:3000/ws
+  baseUrl?: string
   initialMessages?: Message[]
   myName: string
   resolvePeerPublicKey: KeyResolver
   getMyPrivateKey: MyPrivateKeyProvider
 }) {
-  // --------- estado UI ----------
-  const onlineUsers = ref<string[]>([])             // lista para la barra lateral
+  const onlineUsers = ref<string[]>([])
   const search = ref('')
   const selectedUser = ref<string | null>(null)
   const threads = ref<Record<string, Message[]>>({})
 
-  // hidrata mensajes iniciales (post-login)
   if (opts.initialMessages?.length) {
     for (const m of opts.initialMessages) {
       const other = m.from === opts.myName ? (m.to || '') : (m.from || '')
@@ -39,7 +37,7 @@ export function useChatSocket(opts: {
   const filteredUsers = computed(() => {
     const q = search.value.trim().toLowerCase()
     return onlineUsers.value
-      .filter(u => u !== opts.myName) // no mostrarte a ti
+      .filter(u => u !== opts.myName)
       .filter(u => !q || u.toLowerCase().includes(q))
   })
 
@@ -53,10 +51,9 @@ export function useChatSocket(opts: {
     if (!threads.value[u]) threads.value[u] = []
   }
 
-  // --------- conexión WS ----------
   function refreshOnlineUsers() {
     const s = getSocket()
-    const payload = { type: 'get_online_users' } as const // igual que en Postman
+    const payload = { type: 'get_online_users' } as const
     if (s?.connected) {
       s.emit('get_online_users', payload as any)
     } else if (s) {
@@ -70,20 +67,14 @@ export function useChatSocket(opts: {
   }
 
   onMounted(() => {
-    // Abre o reutiliza la conexión global (si el guard ya la abrió, se reusa)
     const s = ensureSocket(opts.token, opts.baseUrl)
 
-    // Al conectar: pide usuarios online y mensajes pendientes
     s.on('connect', () => {
-      // pedir usuarios online al conectar
       refreshOnlineUsers()
-      // (opcional) pendientes; si tu tipo requiere timestamp, mantenlo
       s.emit('get_pending_messages', { type: 'get_pending_messages' } as any)
     })
-    // Al reconectar (socket.io)
     s.io.on('reconnect', () => refreshOnlineUsers())
 
-    // Respuestas del servidor
     s.on('online_users', (msg: OnlineUsersResponse) => {
       onlineUsers.value = msg.users || []
     })
@@ -94,7 +85,7 @@ export function useChatSocket(opts: {
           try {
             const myPriv = await opts.getMyPrivateKey()
             if (myPriv) m.content = await decryptWithPrivateKey(myPriv, m.content)
-          } catch { /* deja tal cual si falla */ }
+          } catch { }
         }
         const peer = m.from === opts.myName ? (m.to || '') : (m.from || '')
         if (!peer) continue
@@ -109,13 +100,12 @@ export function useChatSocket(opts: {
       try {
         const myPriv = await opts.getMyPrivateKey()
         if (myPriv) content = await decryptWithPrivateKey(myPriv, content)
-      } catch { /* noop */ }
+      } catch { }
       ; (threads.value[peer] ||= []).push({
         from: msg.from, to: msg.to, content, timestamp: msg.timestamp, id: msg.messageId,
       })
     })
 
-    // Refresca también al volver al tab
     document.addEventListener('visibilitychange', onVisibilityChange)
   })
 
@@ -126,12 +116,10 @@ export function useChatSocket(opts: {
       s.off('online_users')
       s.off('pending_messages')
       s.off('new_message')
-      // no desconectamos aquí: la conexión se gestiona globalmente
     }
     document.removeEventListener('visibilitychange', onVisibilityChange)
   })
 
-  // --------- enviar mensaje (cifrado) ----------
   async function send(text: string) {
     if (!selectedUser.value || !text) return
     const s = getSocket()
@@ -140,7 +128,7 @@ export function useChatSocket(opts: {
     try {
       const pubPem = await opts.resolvePeerPublicKey(selectedUser.value)
       if (pubPem) payload = await encryptWithPublicKey(pubPem, text)
-    } catch { /* si falla, se envía en claro (no recomendado) */ }
+    } catch { }
 
     const now = new Date().toISOString()
     s.emit('send_message', {
@@ -156,16 +144,14 @@ export function useChatSocket(opts: {
   }
 
   return {
-    // state
     search,
-    onlineUsers,      // ⬅️ por si quieres mostrar el total, etc.
+    onlineUsers,
     filteredUsers,
     selectedUser,
     currentThread,
     threads,
-    // actions
     selectUser,
     send,
-    refreshOnlineUsers, // ⬅️ por si quieres un botón "Recargar"
+    refreshOnlineUsers,
   }
 }

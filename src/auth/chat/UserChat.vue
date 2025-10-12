@@ -121,17 +121,13 @@ import type { Message } from '@/types/message.types'
 import { disconnectSocket } from '@/services/socket'
 import router from '@/router'
 
-// Usuario autenticado (guard ya lo aseguró)
 const me = getUser()!
 const meName = me.name
 
-// Imagen desde /public/IMG/… (mejor URL-encode si hay espacios/acentos)
 const logoUrl = '/background-homepage.png'
 
-// Conexión/chat via composable
 const token = getToken() || ''
 
-// Resuelve llave pública del peer (si aún no tienes endpoint, devuelve null y envía en claro)
 async function resolvePeerPublicKey(userName: string): Promise<string | null> {
   try {
     const res = await fetch(`/api/keys/${encodeURIComponent(userName)}`)
@@ -143,7 +139,6 @@ async function resolvePeerPublicKey(userName: string): Promise<string | null> {
   }
 }
 
-// Tu privada (si no gestionas PKI aún, devuelve null y recibe en claro)
 async function getMyPrivateKey(): Promise<string | null> {
   return localStorage.getItem('myPrivateKeyPem')
 }
@@ -164,24 +159,17 @@ function onSend() {
   draft.value = ''
 }
 async function logout() {
-  // 1) Cerrar WS
   disconnectSocket()
-  // 2) Limpiar credenciales
   clearAuth()
-  // 3) Volver al login
   await router.push({ name: 'login' })
 }
 onMounted(() => {
-  // 👉 si la conexión ya está abierta (p. ej., tras recarga), pide la lista
   refreshOnlineUsers()
 })
 </script>
 
-<!-- Sin estilos locales: usa tus globales -->
 <style scoped>
-/* ======= Shell ======= */
 .container {
-  /* sobreescribe utilidades globales que agregan padding/gaps */
   display: flex;
   width: 100%;
   max-width: 1200px;

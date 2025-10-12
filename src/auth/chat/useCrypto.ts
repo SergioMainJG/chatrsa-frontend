@@ -1,7 +1,3 @@
-// src/composables/useCrypto.ts
-// Wrapper WebCrypto compatible con navegador para cifrar/descifrar RSA-OAEP
-// Inspirado en tu encrypter.ts (node:crypto), adaptado para WebCrypto. :contentReference[oaicite:3]{index=3}
-
 function pemToArrayBuffer(pem: string): ArrayBuffer {
   const b64 = pem.replace(/-----(BEGIN|END) (RSA )?(PUBLIC|PRIVATE) KEY-----/g, '').replace(/\s+/g, '')
   const binary = atob(b64)
@@ -36,10 +32,9 @@ export async function encryptWithPublicKey(publicKeyPem: string, plaintext: stri
   const pub = await importPublicKey(publicKeyPem)
   const enc = new TextEncoder().encode(plaintext)
   const cipher = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pub, enc)
-  // base64
   const bytes = new Uint8Array(cipher)
   let b64 = ''
-  for (let i = 0; i < bytes.length; i++) b64 += String.fromCharCode(bytes[i])
+  for (let i = 0; i < bytes.length; i++) b64 += String.fromCharCode(bytes[i] || 0)
   return btoa(b64)
 }
 
