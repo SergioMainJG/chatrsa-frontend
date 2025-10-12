@@ -298,14 +298,6 @@ const handleLogin = async () => {
       hasError.value = true
       errorMessage.value = 'Error de autenticación. Por favor, intenta de nuevo.'
     }
-    // console.log('✅ Datos guardados en store')
-    //console.log('Store isAuthenticated:', authStore.isAuthenticated)
-    //console.log('Store username:', authStore.username)
-
-    // Redirigir al chat
-    //console.log('🔄 Redirigiendo a:', `/u/${res.user}`)
-    await router.replace(`/u/${res.user}`)
-    //console.log('✅ Redirección completada')
   } catch (error) {
     console.error('💥 Error capturado:', error)
     hasError.value = true

@@ -262,7 +262,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { registerAuth } from '@/services/auth.service'
+import { registerAuth, isErrorResponse } from '@/services/auth.service'
 
 const router = useRouter()
 
@@ -311,7 +311,7 @@ const handleSignup = async () => {
   try {
     const res = await registerAuth(username.value, password.value)
 
-    if (res.error) {
+    if (isErrorResponse(res)) {
       errorMessage.value = res.error
       isShaking.value = true
 

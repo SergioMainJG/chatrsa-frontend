@@ -270,6 +270,35 @@
   list-style: none;
 }
 
+.loading-users {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: #667eea;
+}
+
+.loader-small {
+  border: 3px solid #2d3748;
+  border-top: 3px solid #667eea;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  animation: spin 1s linear infinite;
+  margin-bottom: 12px;
+}
+
+.no-users {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+  color: #cbd5e0;
+  font-size: 14px;
+  text-align: center;
+}
+
 .user-badge {
   width: 42px;
   height: 42px;
@@ -386,6 +415,44 @@
 .empty-chat p {
   color: #cbd5e0;
   font-size: 16px;
+}
+
+.loading-messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  color: #667eea;
+}
+
+.loader {
+  border: 4px solid #2d3748;
+  border-top: 4px solid #667eea;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+}
+
+.no-messages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  color: #cbd5e0;
+  font-size: 14px;
+  opacity: 0.7;
+}
+
+.error-message {
+  background: #e74c3c;
+  color: white;
+  padding: 12px 24px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .chat-messages {
@@ -535,6 +602,15 @@
   }
 }
 
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .back-btn {
@@ -611,24 +687,12 @@ const currentUser = computed(() => authStore.username || '')
 const userInitial = computed(() => currentUser.value.charAt(0).toUpperCase())
 
 // Lista de amigos (esto vendría de tu backend)
-const friends = ref<string[]>(['Katherin', 'Pedro', 'Maria', 'Juan'])
+const friends = ref<string[]>([])
 
 // Mensajes simulados (esto vendría de tu backend)
 const messagesData = ref<
   Record<string, Array<{ text: string; sender: 'local' | 'foreign'; timestamp: Date }>>
->({
-  Katherin: [
-    { text: 'Hola! ¿Cómo estás?', sender: 'foreign', timestamp: new Date('2025-10-11T10:30:00') },
-    { text: 'Bien, gracias! ¿Y tú?', sender: 'local', timestamp: new Date('2025-10-11T10:31:00') },
-  ],
-  Pedro: [
-    {
-      text: 'Hey, ¿viste el proyecto?',
-      sender: 'foreign',
-      timestamp: new Date('2025-10-11T09:15:00'),
-    },
-  ],
-})
+>({})
 
 // Filtrar amigos según búsqueda
 const filteredFriends = computed(() => {
