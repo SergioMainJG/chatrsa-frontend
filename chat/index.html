@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Application</title>
+    <link rel="stylesheet" href="../global.css">
+    <link rel="stylesheet" href="index.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+</head>
+<body>
+    <script src="encrypter.js"></script>
+    <div class="container">
+        <aside class="sidebar">
+            <section class="user-profile">
+                <section class="user-profile">
+                    <header class="profile-header">
+                        <div class="user-icon" id="userIcon"></div>
+                        <h2>Your username:</h2>
+                        <p class="username" id="username">{{user}}</p>
+                    </header>
+                    <button class="copy-btn" aria-label="Copiar nombre de usuario"></button>
+                </section>
+                <!--<button class="copy-btn" aria-label="Copy username">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                        <rect x="2" y="2" width="10" height="10" stroke="currentColor" stroke-width="1.5"/>
+                        <rect x="4" y="4" width="10" height="10" stroke="currentColor" stroke-width="1.5"/>
+                    </svg>
+                </button>-->
+            </section>
+
+            <section class="search-section">
+                <div class="search-box">
+                    <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16">
+                        <circle cx="6" cy="6" r="4" stroke="currentColor" fill="none" stroke-width="1.5"/>
+                        <path d="M9 9L13 13" stroke="currentColor" stroke-width="1.5"/>
+                    </svg>
+                    <input type="search" class="search-input"  placeholder="Search user" aria-label="Search users" class="search">
+                </div>
+            </section>
+
+            <nav class="tabs">
+                <button class="tab-btn active">Friends</button>
+                <button class="tab-btn">Received Request</button>
+            </nav>
+            
+            <section class="user-list">
+                <ul>
+                    <li class="user-item">
+                        <span class="user-label">Katherin</span>
+                    </li>
+                    <li class="user-item">
+                        <span class="user-label">{{user}}</span>
+                    </li>
+                    <li class="user-item">
+                        <span class="user-label">{{user}}</span>
+                    </li>
+                </ul>
+            </section>
+        </aside>
+
+        <main class="chat-main">
+            <header class="chat-header">
+                <button class="back-btn" aria-label="Volver atrás">←</button>
+                <h1>Chat with {{user}}</h1>
+            </header>
+            <section class="chat-messages" id="chatMessages">
+                <div class="empty-chat" id="emptyChat">
+                    <img class="logo" src="IMG/Diseño sin título.png" alt="logo">
+                    <h2>¡Bienvenido!</h2>
+                    <p>Selecciona un chat en la lista para comenzar a conversar.</p>
+                </div>
+            </section>
+
+            <!--<section class="chat-messages">
+                <article class="message message-foreign">
+                    <p>Message from the foreign {{user}}</p>
+                </article>
+
+                <article class="message message-local">
+                    <p>Message from the local {{user}}</p>
+                </article>
+            </section>-->
+
+            <footer class="chat-input-section">
+                <form class="message-form">
+                    <input 
+                        type="text" 
+                        class="message-input" 
+                        placeholder="Input for message to sent (Since left to right)"
+                        aria-label="Message input"
+                    >
+                    <button type="submit" class="send-btn" aria-label="Send message">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                            <path d="M18 2L9 11M18 2L12 18L9 11M18 2L2 8L9 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </form>
+            </footer>
+        </main>
+    </div>
+</body>
+</html>
