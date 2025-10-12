@@ -1,144 +1,72 @@
-import type { Message } from '@/services/message.service'
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+// src/stores/auth.store.ts
+import { defineStore } from 'pinia';
 
-interface DecodedToken {
-  exp: number
-  iat?: number
-  userId?: number
-  username?: string
-}
+type DecodedToken = {
+  sub?: string | number;        // id del usuario (numérico preferido)
+  userId?: number;              // alternativo
+  username?: string;
+  exp?: number;
+  [k: string]: unknown;
+};
 
-const decodeJWT = (token: string): DecodedToken | null => {
+function safeDecodeJwt(token?: string | null): DecodedToken | null {
   try {
-    const base64Url = token.split('.')[1]
-    if (!base64Url) return null
-
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/')
-    const payload = decodeURIComponent(
-      atob(base64)
-        .split('')
-        .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-        .join('')
-    )
-    return JSON.parse(payload)
-  } catch (error) {
-    console.error('Error decoding JWT:', error)
-    return null
+    if (!token) return null;
+    const [, payload] = token.split('.');
+    if (!payload) return null;
+    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    return JSON.parse(json);
+  } catch {
+    return null;
   }
 }
 
-export const useAuthStore = defineStore('auth', () => {
-  // Estado
-  const token = ref<string | null>(localStorage.getItem('token'))
-  const username = ref<string | null>(localStorage.getItem('username'))
-  const messages = ref<Message[]>(JSON.parse(localStorage.getItem('messages') || '[]'))
+export const useAuthStore = defineStore('auth', {
+  state: () => ({
+    token: null as string | null,
+    username: null as string | null,
+  }),
+  getters: {
+    isAuthenticated: (s) => Boolean(s.token),
+    decoded: (s): DecodedToken | null => safeDecodeJwt(s.token),
+    currentUserId(): number | null {
+      const d = this.decoded;
+      if (!d) return null;
+      const id = (typeof d.userId === 'number' && d.userId) ?? (typeof d.sub === 'number' ? d.sub : Number(d.sub));
+      return Number.isFinite(id) ? Number(id) : null;
+    },
+    currentUsername(): string | null {
+      return this.username ?? this.decoded?.username ?? null;
+    },
+  },
+  actions: {
+    setAuth(token: string, username?: string | null, _messages: unknown[] = []) {
+      this.token = token;
+      this.username = username ?? this.decoded?.username ?? null;
+      // _messages reservado para futuros escenarios (prefetch de conversaciones, etc.)
+    },
+    loginSuccess(token: string, username?: string | null, messages: unknown[] = []) {
+      this.setAuth(token, username, messages);
+    },
+    verifyToken(): boolean {
+      if (!this.token) return false;
 
-  console.log(username)
-  // Computed
-  const isAuthenticated = computed(() => {
-    if (!token.value) return false
+      const decoded = this.decoded;
+      if (!decoded) {
+        this.logout();
+        return false;
+      }
 
-    const decoded = decodeJWT(token.value)
-    if (!decoded) return false
+      if (decoded.exp && Date.now() >= decoded.exp * 1000) {
+        this.logout();
+        return false;
+      }
 
-    // Verificar si el token ha expirado
-    const currentTime = Math.floor(Date.now() / 1000)
-    if (decoded.exp && decoded.exp < currentTime) {
-      logout()
-      return false
-    }
-
-    return true
-  })
-
-  const tokenExpiration = computed(() => {
-    if (!token.value) return null
-
-    const decoded = decodeJWT(token.value)
-    if (!decoded || !decoded.exp) return null
-
-    return new Date(decoded.exp * 1000)
-  })
-
-  const isTokenExpired = computed(() => {
-    if (!tokenExpiration.value) return true
-    return tokenExpiration.value < new Date()
-  })
-
-  // Acciones
-  const setAuth = (newToken: string, newUsername: string, newMessages: Message[] = []) => {
-    //console.log('💾 Guardando auth en store...')
-    //console.log('Token:', newToken)
-    //console.log('Username:', newUsername)
-
-    token.value = newToken
-    username.value = newUsername
-    messages.value = newMessages
-    // Guardar en localStorage
-    localStorage.setItem('token', newToken)
-    localStorage.setItem('username', newUsername)
-    localStorage.setItem('messages', JSON.stringify(newMessages))
-    //console.log(localStorage.getItem('newUsername'))
-
-    //console.log('✅ Auth guardado exitosamente')
-    //console.log('LocalStorage token:', localStorage.getItem('token'))
-    //console.log('LocalStorage username:', localStorage.getItem('username'))
-  }
-
-  const logout = () => {
-    token.value = null
-    username.value = null
-    messages.value = []
-
-    // Limpiar localStorage
-    localStorage.removeItem('token')
-    localStorage.removeItem('username')
-    localStorage.removeItem('messages')
-  }
-
-  const updateMessages = (newMessages: Message[]) => {
-    messages.value = newMessages
-    localStorage.setItem('messages', JSON.stringify(newMessages))
-  }
-
-  const verifyToken = (): boolean => {
-    if (!token.value) return false
-
-    const decoded = decodeJWT(token.value)
-    if (!decoded) {
-      logout()
-      return false
-    }
-
-    const currentTime = Math.floor(Date.now() / 1000)
-    if (decoded.exp && decoded.exp < currentTime) {
-      logout()
-      return false
-    }
-
-    // Verificación adicional del username
-    if (!username.value) {
-      logout()
-      return false
-    }
-
-    return true
-  }
-
-  return {
-    // Estado
-    token,
-    username,
-    messages,
-    // Computed
-    isAuthenticated,
-    tokenExpiration,
-    isTokenExpired,
-    // Acciones
-    setAuth,
-    logout,
-    updateMessages,
-    verifyToken
-  }
-})
+      return true;
+    },
+    logout() {
+      this.token = null;
+      this.username = null;
+    },
+  },
+});
