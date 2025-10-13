@@ -1,18 +1,60 @@
-// src/auth/chat/useChatSocket.ts
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useChatStore } from '@/store/chat'
-import { ensureSocket, onMessage, offMessage, sendMessage } from '@/services/socket'
+import {
+  ensureSocket,
+  onMessage,
+  offMessage,
+  sendMessage,
+} from '@/services/socket'
 import type {
   OnlineUsersResponse,
   PendingMessagesResponse,
   NewMessageResponse,
   MessageAckResponse,
-  ConnectionResponse,
 } from '@/types/message.types'
-import { encryptWithPublicKey, decryptWithPrivateKey } from '@/auth/chat/useCrypto'
+import {
+  encryptWithPublicKey,
+  decryptWithPrivateKey,
+} from '@/auth/chat/useCrypto'
 
 type KeyResolver = (userName: string) => Promise<string | null>
 type MyPrivateKeyProvider = () => Promise<string | null>
+
+/** Extrae un nombre desde string u objeto heterogéneo del backend */
+function extractUserName(u: unknown): string | null {
+  if (typeof u === 'string') return u
+  if (u && typeof u === 'object') {
+    const obj = u as Record<string, unknown>
+    const maybe =
+      (obj.userName as unknown) ??
+      (obj.username as unknown) ??
+      (obj.name as unknown)
+    return typeof maybe === 'string' ? maybe : null
+  }
+  return null
+}
+
+/** Normaliza payload de online_users a string[] (sin el propio usuario) */
+function normalizeUsers(
+  wire: unknown,
+  selfName: string,
+): string[] {
+  const usersUnknown =
+    wire &&
+      typeof wire === 'object' &&
+      Array.isArray((wire as Record<string, unknown>).users)
+      ? ((wire as Record<string, unknown>).users as unknown[])
+      : []
+
+  const names: string[] = []
+  for (const item of usersUnknown) {
+    const n = extractUserName(item)
+    if (n && n !== selfName) names.push(n)
+  }
+  const dedup = Array.from(new Set<string>(names))
+  dedup.sort((a: string, b: string) => a.localeCompare(b))
+  return dedup
+}
 
 export function useChatSocket(opts: {
   token: string
@@ -24,58 +66,38 @@ export function useChatSocket(opts: {
   const store = useChatStore()
   const search = ref('')
 
-  function handleConnect() {
-    console.log('🎉 Socket connected')
+  function handleConnect(): void {
     store.setConnected(true)
   }
 
-  function handleDisconnect() {
-    console.log('👋 Socket disconnected')
+  function handleDisconnect(): void {
     store.setConnected(false)
   }
 
-  function pickUserName(u: any): string | null {
-    if (typeof u === 'string') return u
-    if (!u || typeof u !== 'object') return null
-    // tolera distintas formas que pueda mandar el backend
-    return u.userName ?? u.username ?? u.name ?? null
-  }
-
-  async function handleOnlineUsers(data: OnlineUsersResponse | any) {
-    // data.users puede ser string[] o array de objetos
-    const names = Array.isArray(data?.users)
-      ? data.users
-        .map((u: any) => pickUserName(u))
-        .filter((v: string | null): v is string => Boolean(v))
-      : []
-
-    // quita al usuario actual, deduplica y ordena
-    const users = [...new Set(names.filter(n => n !== opts.myName))].sort(
-      (a, b) => a.localeCompare(b)
-    )
-
+  function handleOnlineUsers(data: unknown): void {
+    const users = normalizeUsers(data, opts.myName) // siempre string[]
     store.setOnlineUsers(users)
   }
 
-  async function handlePendingMessages(data: PendingMessagesResponse) {
-    console.log('📬 Pending messages:', data.count)
-
+  async function handlePendingMessages(
+    data: PendingMessagesResponse,
+  ): Promise<void> {
     for (const msg of data.messages) {
       let content = msg.content
 
-      // Descifrar el contenido si es necesario
       if (content) {
         try {
           const myPriv = await opts.getMyPrivateKey()
           if (myPriv) {
             content = await decryptWithPrivateKey(myPriv, content)
           }
-        } catch (error) {
-          console.error('❌ Error decrypting message:', error)
+        } catch {
+          /* deja tal cual si falla */
         }
       }
 
-      const peer = msg.from === opts.myName ? (msg.to || '') : (msg.from || '')
+      const peer =
+        msg.from === opts.myName ? (msg.to || '') : (msg.from || '')
       if (!peer) continue
 
       store.addMessage(peer, {
@@ -85,23 +107,19 @@ export function useChatSocket(opts: {
     }
   }
 
-  async function handleNewMessage(data: NewMessageResponse) {
-    console.log('💬 New message from:', data.from)
-
+  async function handleNewMessage(
+    data: NewMessageResponse,
+  ): Promise<void> {
     const peer = data.from === opts.myName ? data.to : data.from
     if (!peer) return
 
     let content = data.content
-
-    // Descifrar si es un mensaje recibido
     if (data.from !== opts.myName) {
       try {
         const myPriv = await opts.getMyPrivateKey()
-        if (myPriv) {
-          content = await decryptWithPrivateKey(myPriv, content)
-        }
-      } catch (error) {
-        console.error('❌ Error decrypting message:', error)
+        if (myPriv) content = await decryptWithPrivateKey(myPriv, content)
+      } catch {
+        /* noop */
       }
     }
 
@@ -114,32 +132,39 @@ export function useChatSocket(opts: {
     })
   }
 
-  function handleAck(data: MessageAckResponse) {
-    console.log('✅ Message ACK:', data.status, data.delivered ? 'delivered' : 'saved')
+  function handleAck(data: MessageAckResponse): void {
   }
 
-  function handleError(data: any) {
-    console.error('❌ WebSocket error:', data)
+  function handleError(data: unknown): void {
   }
 
-  async function send(text: string) {
+  /** Envío de mensaje (cifrado si hay PK del peer) */
+  async function send(text: string): Promise<void> {
     if (!store.selectedUser || !text) return
 
     let payload = text
-
-    // Cifrar el mensaje
+    let cipherB64: string | null = null
     try {
       const pubPem = await opts.resolvePeerPublicKey(store.selectedUser)
       if (pubPem) {
-        payload = await encryptWithPublicKey(pubPem, text)
+        cipherB64 = await encryptWithPublicKey(pubPem, text)
+        payload = cipherB64
       }
-    } catch (error) {
-      console.error('❌ Error encrypting message:', error)
+    } catch (e) {
+      /* si falla, enviará en claro */
+      console.warn('[chat/send] RSA encryption failed, sending plaintext.', e)
     }
+
+    try {
+      console.groupCollapsed('%c[chat/send]', 'color:#8b5cf6;font-weight:bold')
+      console.log('from:', opts.myName, '→ to:', store.selectedUser)
+      console.log('plaintext:', text)
+      console.log('encrypted (base64):', cipherB64 ?? '(not encrypted, sending plaintext)')
+      console.groupEnd()
+    } catch { /* noop */ }
 
     const now = new Date().toISOString()
 
-    // Enviar al servidor
     sendMessage({
       type: 'send_message',
       to: store.selectedUser,
@@ -147,30 +172,27 @@ export function useChatSocket(opts: {
       timestamp: now,
     })
 
-    // Agregar a la UI localmente (texto plano)
     store.addMessage(store.selectedUser, {
       from: opts.myName,
       to: store.selectedUser,
-      content: text, // Mostrar texto plano en la UI local
+      content: text, // UI local en claro
       timestamp: now,
     })
   }
 
-  function refreshOnlineUsers() {
-    sendMessage({ type: 'get_online_users' })
+  function refreshOnlineUsers(): void {
+    sendMessage({ type: 'get_online_users' as const })
   }
 
-  function onVisibilityChange() {
+  function onVisibilityChange(): void {
     if (document.visibilityState === 'visible' && store.isConnected) {
       refreshOnlineUsers()
     }
   }
 
-  onMounted(() => {
-    // Conectar WebSocket
+  onMounted((): void => {
     ensureSocket(opts.token, opts.baseUrl)
 
-    // Registrar handlers
     onMessage('connect', handleConnect)
     onMessage('disconnect', handleDisconnect)
     onMessage('online_users', handleOnlineUsers)
@@ -179,12 +201,10 @@ export function useChatSocket(opts: {
     onMessage('ack', handleAck)
     onMessage('error', handleError)
 
-    // Detectar cuando la página vuelve a estar visible
     document.addEventListener('visibilitychange', onVisibilityChange)
   })
 
-  onBeforeUnmount(() => {
-    // Limpiar handlers
+  onBeforeUnmount((): void => {
     offMessage('connect', handleConnect)
     offMessage('disconnect', handleDisconnect)
     offMessage('online_users', handleOnlineUsers)
