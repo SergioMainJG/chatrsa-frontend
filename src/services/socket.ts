@@ -30,8 +30,7 @@ class WebSocketService {
     this.baseUrl = baseUrl ?? import.meta.env.VITE_WS_BASE_URL ?? 'wss://localhost:3000/ws'
 
     const url = `${this.baseUrl.replace(/\/+$/, '')}?token=${encodeURIComponent(token)}`
-    console.log('🔌 Connecting to WebSocket:', url)
-
+    
     this.ws = new WebSocket(url)
     this.setupEventHandlers()
 
@@ -42,7 +41,6 @@ class WebSocketService {
     if (!this.ws) return
 
     this.ws.onopen = () => {
-      console.log('✅ WebSocket connected')
       this.reconnectAttempts = 0
       this.emit('connect', {})
 
@@ -54,33 +52,29 @@ class WebSocketService {
     this.ws.onmessage = (event) => {
       try {
         const data: WebSocketServerMessage = JSON.parse(event.data)
-        console.log('📨 WebSocket message:', data.type, data)
-
+        
         // Emitir evento genérico
         this.emit('message', data)
 
         // Emitir evento específico por tipo
         this.emit(data.type, data)
       } catch (error) {
-        console.error('❌ Error parsing WebSocket message:', error)
+        
       }
     }
 
     this.ws.onerror = (error) => {
-      console.error('❌ WebSocket error:', error)
       this.emit('error', error)
     }
 
     this.ws.onclose = (event) => {
-      console.log('🔌 WebSocket closed:', event.code, event.reason)
       this.emit('disconnect', { code: event.code, reason: event.reason })
 
       // Reconectar automáticamente si no fue intencional
       if (!this.isIntentionalDisconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
         this.reconnectAttempts++
         const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1)
-        console.log(`🔄 Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts})`)
-
+        
         setTimeout(() => {
           if (this.token) {
             this.connect(this.token, this.baseUrl)
@@ -93,9 +87,9 @@ class WebSocketService {
   send(data: any) {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(data))
-      console.log('📤 Sent:', data)
+      
     } else {
-      console.warn('⚠️ WebSocket not connected, queuing message:', data)
+      
       // Opcional: encolar mensaje para enviar cuando se conecte
     }
   }
@@ -120,7 +114,7 @@ class WebSocketService {
       try {
         handler(data)
       } catch (error) {
-        console.error(`❌ Error in handler for ${event}:`, error)
+        
       }
     })
   }

@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
         copyBtn.innerHTML = ""; // feedback visual
         setTimeout(() => (copyBtn.innerHTML = ""), 1500);
       })
-      .catch(err => console.error("Error al copiar:", err));
+      .catch(err => {});
   });
 });
 /*chat */
