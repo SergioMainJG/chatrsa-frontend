@@ -137,42 +137,79 @@ import { getUser, getToken, clearAuth } from '@/services/auth'
 import { useChatStore } from '@/store/chat'
 import { useChatSocket } from '@/auth/chat/useChatSocket'
 import { disconnectSocket } from '@/services/socket'
+import { ensureMyKeyPair } from '@/auth/chat/useCrypto' // ← asegura/usa llaves desde .env o genera
 
 const router = useRouter()
 const store = useChatStore()
+
 const me = getUser()!
 const meName = me.name
 const token = getToken() || ''
 
+// si tu template usa esta imagen, la dejamos
 const logoUrl = '/background-homepage.png'
 const draft = ref('')
 
-async function resolvePeerPublicKey(userName: string): Promise<string | null> {
+// ---------- Claves públicas (sin endpoint) ----------
+/** Lee un mapa opcional de públicas por usuario desde VITE_PUBKEYS (JSON en .env) */
+function readEnvPubKeys(): Record<string, string> {
   try {
-    const res = await fetch(`/api/keys/${encodeURIComponent(userName)}`)
-    if (!res.ok) return null
-    const data = await res.json()
-    return data.publicKeyPem || null
+    const raw = import.meta.env.VITE_PUBKEYS as string | undefined
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {}
   } catch {
-    return null
+    console.warn('[crypto] VITE_PUBKEYS is not valid JSON')
+    return {}
   }
+}
+const ENV_PUBKEYS = readEnvPubKeys()
+
+// Cache simple en memoria para públicas por usuario
+const pubPemCache = new Map<string, string>()
+
+/** Resuelve la pública del peer: 1) cache, 2) VITE_PUBKEYS[user], 3) PUBLIC_KEY_RSA única, 4) null */
+// pública por-usuario desde VITE_PUBKEYS (JSON) o una única desde VITE_PUBLIC_KEY_RSA
+async function resolvePeerPublicKey(userName: string): Promise<string | null> {
+  const cached = pubPemCache.get(userName)
+  if (cached) return cached
+
+  const pemFromMap = ENV_PUBKEYS[userName]
+  if (typeof pemFromMap === 'string' && pemFromMap.includes('BEGIN PUBLIC KEY')) {
+    pubPemCache.set(userName, pemFromMap)
+    return pemFromMap
+  }
+
+  // ⬅️ usar VITE_PUBLIC_KEY_RSA
+  const singlePem = import.meta.env.VITE_PUBLIC_KEY_RSA as string | undefined
+  if (singlePem && singlePem.includes('BEGIN PUBLIC KEY')) {
+    pubPemCache.set(userName, singlePem)
+    return singlePem
+  }
+
+  return null
 }
 
 async function getMyPrivateKey(): Promise<string | null> {
+  // ⬅️ usar VITE_PRIVATE_KEY_RSA primero; si no, localStorage
+  const envPriv = import.meta.env.VITE_PRIVATE_KEY_RSA as string | undefined
+  if (envPriv && envPriv.includes('PRIVATE KEY')) return envPriv
   return localStorage.getItem('myPrivateKeyPem')
 }
 
+// ---------- Socket/chat ----------
 const { search, send, refreshOnlineUsers } = useChatSocket({
   token,
   myName: meName,
+  // si usas mensajes iniciales, añade: initialMessages: [] as Message[],
   resolvePeerPublicKey,
   getMyPrivateKey,
 })
 
+// La búsqueda usa tu store (interfaz original), filtrando al propio usuario
 const filteredUsers = computed(() => {
   return store.filteredUsers(search.value).filter((u) => u !== meName)
 })
 
+// ---------- Utilidades UI originales ----------
 function getInitial(username: string): string {
   if (!username || typeof username !== 'string') return '?'
   return username.charAt(0).toUpperCase()
@@ -191,7 +228,7 @@ function formatTime(timestamp: string): string {
 
 function handleSendMessage() {
   if (!draft.value.trim()) return
-  send(draft.value)
+  send(draft.value) // ← tu useChatSocket ya loguea plaintext y cifrado
   draft.value = ''
 }
 
@@ -202,7 +239,9 @@ async function logout() {
   await router.push({ name: 'login' })
 }
 
-onMounted(() => {
+// Al montar: asegurar par de claves y refrescar usuarios online (misma UX que tenías)
+onMounted(async () => {
+  await ensureMyKeyPair() // usa PRIVATE_KEY_RSA/PUBLIC_KEY_RSA del .env o genera y guarda en localStorage
   refreshOnlineUsers()
 })
 </script>

@@ -138,47 +138,35 @@ export function useChatSocket(opts: {
   function handleError(data: unknown): void {
   }
 
-  /** Envío de mensaje (cifrado si hay PK del peer) */
   async function send(text: string): Promise<void> {
     if (!store.selectedUser || !text) return
 
     let payload = text
     let cipherB64: string | null = null
+
     try {
       const pubPem = await opts.resolvePeerPublicKey(store.selectedUser)
-      if (pubPem) {
+      if (!pubPem) {
+        console.warn('[chat/send] No public key for peer:', store.selectedUser)
+      } else {
         cipherB64 = await encryptWithPublicKey(pubPem, text)
         payload = cipherB64
       }
-    } catch (e) {
-      /* si falla, enviará en claro */
-      console.warn('[chat/send] RSA encryption failed, sending plaintext.', e)
-    }
 
-    try {
       console.groupCollapsed('%c[chat/send]', 'color:#8b5cf6;font-weight:bold')
       console.log('from:', opts.myName, '→ to:', store.selectedUser)
       console.log('plaintext:', text)
       console.log('encrypted (base64):', cipherB64 ?? '(not encrypted, sending plaintext)')
       console.groupEnd()
-    } catch { /* noop */ }
+    } catch (e) {
+      console.warn('[chat/send] RSA encryption failed, sending plaintext.', e)
+    }
 
     const now = new Date().toISOString()
-
-    sendMessage({
-      type: 'send_message',
-      to: store.selectedUser,
-      content: payload,
-      timestamp: now,
-    })
-
-    store.addMessage(store.selectedUser, {
-      from: opts.myName,
-      to: store.selectedUser,
-      content: text, // UI local en claro
-      timestamp: now,
-    })
+    sendMessage({ type: 'send_message', to: store.selectedUser, content: payload, timestamp: now })
+    store.addMessage(store.selectedUser, { from: opts.myName, to: store.selectedUser, content: text, timestamp: now })
   }
+
 
   function refreshOnlineUsers(): void {
     sendMessage({ type: 'get_online_users' as const })
