@@ -96,48 +96,41 @@ import type { LoginRequest, LoginResponse, ErrorResponse } from '@/types/auth.ty
 import { saveLogin } from '@/services/auth'
 import { ensureSocket } from '@/services/socket'
 
-/** Si necesitas override puntual del endpoint */
-const props = withDefaults(defineProps<{ loginEndpoint?: string }>(), { loginEndpoint: '' })
-
 const router = useRouter()
 
-// Estado formulario
 const name = ref('')
 const password = ref('')
-
-// UI
 const pending = ref(false)
 const serverError = ref<string | null>(null)
 const serverOk = ref<string | null>(null)
 
-// Validaciones
 const nameErrors = computed(() => {
   const errs: string[] = []
   if (!name.value.trim()) errs.push('El usuario es obligatorio.')
   if (name.value.trim().length < 3) errs.push('El usuario debe tener al menos 3 caracteres.')
   return errs
 })
+
 const passwordErrors = computed(() => {
   const errs: string[] = []
   if (!password.value) errs.push('La contraseña es obligatoria.')
   if (password.value.length < 8) errs.push('La contraseña debe tener al menos 8 caracteres.')
   return errs
 })
+
 const isValid = computed(() => !nameErrors.value.length && !passwordErrors.value.length)
 const canSubmit = computed(() => isValid.value && !pending.value)
 
-function resolveEndpoint() {
-  if (props.loginEndpoint) return props.loginEndpoint
-  const base = import.meta.env.VITE_API_BASE_URL // p.ej. http://localhost:3000/api/auth
-  return `${String(base ?? '/api/auth').replace(/\/+$/, '')}/login`
-}
+async function loginApi(body: LoginRequest) {
+  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/auth'
+  const endpoint = `${base.replace(/\/+$/, '')}/login`
 
-async function loginApi(body: LoginRequest, endpoint = resolveEndpoint()) {
   const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+
   if (!res.ok) {
     let errPayload: ErrorResponse | undefined
     try {
@@ -148,13 +141,14 @@ async function loginApi(body: LoginRequest, endpoint = resolveEndpoint()) {
     e.payload = errPayload
     throw e
   }
+
   return (await res.json()) as LoginResponse
 }
 
-/** Guarda token+user, abre WS y navega a /u/:name/ (sin emitir nada al padre) */
 async function onSubmit() {
   serverError.value = null
   serverOk.value = null
+
   if (!isValid.value) {
     serverError.value = 'Corrige los errores del formulario.'
     return
@@ -164,12 +158,17 @@ async function onSubmit() {
   try {
     const payload: LoginRequest = { name: name.value.trim(), password: password.value }
     const { user, token, messages } = await loginApi(payload)
+
+    // Guardar en localStorage
     saveLogin({ user, token, messages: messages ?? [] })
-    const s = ensureSocket(token)
-    s.emit('get_online_users', { type: 'get_online_users' } as any)
+
+    // Conectar WebSocket (esto solicitará usuarios online y mensajes pendientes automáticamente)
     ensureSocket(token)
-    await router.push({ name: 'chatHome', params: { username: user.name } })
+
     serverOk.value = '¡Login exitoso! Redirigiendo…'
+
+    // Navegar al chat
+    await router.push({ name: 'chatHome', params: { username: user.name } })
   } catch (e: any) {
     const maybeTyped = e?.payload as ErrorResponse | undefined
     serverError.value = maybeTyped?.error || e?.message || 'Error al iniciar sesión.'
