@@ -1,9 +1,10 @@
+<!-- src/auth/chat/UserChat.vue -->
 <template>
   <div
     class="gradient-bg"
     style="min-height: 100vh; display: flex; align-items: center; justify-content: center"
   >
-    <div class="container" :class="{ 'chat-active': !!selectedUser }">
+    <div class="container" :class="{ 'chat-active': !!store.selectedUser }">
       <!-- Sidebar -->
       <aside class="sidebar">
         <section class="user-profile">
@@ -30,33 +31,48 @@
               type="search"
               class="input search"
               placeholder="Search user"
-              aria-label="Search users"
               style="padding-left: 35px"
               v-model.trim="search"
             />
           </div>
         </section>
 
-        <!-- Solo Friends (quitamos Received Request) -->
         <nav class="tabs">
-          <button class="tab-btn active">Friends</button>
+          <button class="tab-btn active">Online Users ({{ filteredUsers.length }})</button>
         </nav>
 
         <section class="user-list scrollbar-thin">
-          <ul>
-            <li v-for="u in filteredUsers" :key="u" class="user-item" @click="selectUser(u)">
+          <ul v-if="filteredUsers.length">
+            <li
+              v-for="u in filteredUsers"
+              :key="u"
+              class="user-item"
+              @click="store.selectUser(u)"
+              :class="{ active: store.selectedUser === u }"
+            >
+              <span class="user-badge">{{ getInitial(u) }}</span>
               <span class="user-label">{{ u }}</span>
             </li>
           </ul>
+          <p v-else style="text-align: center; color: #999; padding: 20px; font-size: 14px">
+            {{
+              store.onlineUsers.length === 0
+                ? 'No hay usuarios online'
+                : 'No se encontraron usuarios'
+            }}
+          </p>
         </section>
       </aside>
 
       <!-- Main chat -->
       <main class="chat-main">
         <header class="chat-header">
-          <button class="back-btn" aria-label="Volver atrás" @click="selectedUser = null">←</button>
-          <h1>Chat with {{ selectedUser ?? meName }}</h1>
-          <!-- Botón Logout (esquina derecha) -->
+          <button class="back-btn" aria-label="Volver atrás" @click="store.selectedUser = null">
+            ←
+          </button>
+          <h1>
+            {{ store.selectedUser ? `Chat with ${store.selectedUser}` : `Welcome, ${meName}` }}
+          </h1>
           <button
             class="logout-btn"
             @click="logout"
@@ -68,8 +84,8 @@
         </header>
 
         <section class="chat-messages scrollbar-thin">
-          <!-- HOME: bienvenida con imagen cuando no hay chat seleccionado -->
-          <div v-if="!selectedUser" class="empty-chat" style="text-align: center">
+          <!-- HOME: bienvenida cuando no hay chat seleccionado -->
+          <div v-if="!store.selectedUser" class="empty-chat" style="text-align: center">
             <img
               class="logo"
               :src="logoUrl"
@@ -83,19 +99,20 @@
           <!-- Hilo de chat -->
           <template v-else>
             <article
-              v-for="(m, idx) in currentThread"
-              :key="idx"
+              v-for="(m, idx) in store.currentThread"
+              :key="`${m.timestamp}-${idx}`"
               class="message"
               :class="m.from === meName ? 'message-local' : 'message-foreign'"
             >
               <p>{{ m.content }}</p>
+              <small class="message-meta">{{ formatTime(m.timestamp) }}</small>
             </article>
           </template>
         </section>
 
         <!-- Input SOLO si hay chat activo -->
-        <footer v-if="selectedUser" class="chat-input-section">
-          <form class="message-form" @submit.prevent="onSend">
+        <footer v-if="store.selectedUser" class="chat-input-section">
+          <form class="message-form" @submit.prevent="handleSendMessage">
             <input
               v-model.trim="draft"
               type="text"
@@ -114,19 +131,21 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { getUser, getToken, clearAuth } from '@/services/auth'
+import { useChatStore } from '@/store/chat'
 import { useChatSocket } from '@/auth/chat/useChatSocket'
-import type { Message } from '@/types/message.types'
 import { disconnectSocket } from '@/services/socket'
-import router from '@/router'
 
+const router = useRouter()
+const store = useChatStore()
 const me = getUser()!
 const meName = me.name
+const token = getToken() || ''
 
 const logoUrl = '/background-homepage.png'
-
-const token = getToken() || ''
+const draft = ref('')
 
 async function resolvePeerPublicKey(userName: string): Promise<string | null> {
   try {
@@ -143,26 +162,46 @@ async function getMyPrivateKey(): Promise<string | null> {
   return localStorage.getItem('myPrivateKeyPem')
 }
 
-const { search, filteredUsers, selectedUser, currentThread, send, selectUser, refreshOnlineUsers } =
-  useChatSocket({
-    token,
-    myName: meName,
-    initialMessages: [] as Message[],
-    resolvePeerPublicKey,
-    getMyPrivateKey,
-  })
+const { search, send, refreshOnlineUsers } = useChatSocket({
+  token,
+  myName: meName,
+  resolvePeerPublicKey,
+  getMyPrivateKey,
+})
 
-const draft = ref('')
-function onSend() {
-  if (!draft.value) return
+const filteredUsers = computed(() => {
+  return store.filteredUsers(search.value).filter((u) => u !== meName)
+})
+
+function getInitial(username: string): string {
+  if (!username || typeof username !== 'string') return '?'
+  return username.charAt(0).toUpperCase()
+}
+
+function formatTime(timestamp: string): string {
+  try {
+    return new Date(timestamp).toLocaleTimeString('es-MX', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  } catch {
+    return ''
+  }
+}
+
+function handleSendMessage() {
+  if (!draft.value.trim()) return
   send(draft.value)
   draft.value = ''
 }
+
 async function logout() {
   disconnectSocket()
   clearAuth()
+  store.reset()
   await router.push({ name: 'login' })
 }
+
 onMounted(() => {
   refreshOnlineUsers()
 })
@@ -182,9 +221,8 @@ onMounted(() => {
   box-shadow: var(--shadow-md);
 }
 
-/* ======= Sidebar ======= */
 .sidebar {
-  width: 260px; /* ancho fijo como en el mock */
+  width: 260px;
   background-color: var(--bg-darker);
   display: flex;
   flex-direction: column;
@@ -197,21 +235,9 @@ onMounted(() => {
 }
 
 .profile-header {
-  display: grid;
-  grid-template-columns: 48px 1fr;
-  column-gap: 12px;
-  align-items: center;
-}
-.user-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: linear-gradient(to bottom right, var(--color-primary), var(--color-secondary));
-  color: #fff;
-  font-weight: 700;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .username {
@@ -224,18 +250,17 @@ onMounted(() => {
   padding: 10px 16px;
   background-color: var(--bg-darker);
 }
+
 .search-box {
   position: relative;
 }
+
 .search-icon {
   position: absolute;
   left: 10px;
   top: 50%;
   transform: translateY(-50%);
   color: #9aa0a6;
-}
-.search {
-  padding-left: 34px;
 }
 
 .tabs {
@@ -244,17 +269,15 @@ onMounted(() => {
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
+
 .tab-btn {
   flex: 1;
   padding: 10px 12px;
   background: none;
   border: none;
-  color: var(--text-muted);
-  font-size: 13px;
-  cursor: default; /* es solo título "Friends" */
-}
-.tab-btn.active {
   color: var(--text-light);
+  font-size: 13px;
+  cursor: default;
   font-weight: 600;
 }
 
@@ -263,11 +286,13 @@ onMounted(() => {
   overflow-y: auto;
   padding: 10px;
 }
+
 .user-list ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
+
 .user-item {
   display: flex;
   align-items: center;
@@ -275,10 +300,17 @@ onMounted(() => {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background 0.2s;
 }
+
 .user-item:hover {
   background: rgba(255, 255, 255, 0.06);
 }
+
+.user-item.active {
+  background: rgba(102, 126, 234, 0.2);
+}
+
 .user-badge {
   width: 36px;
   height: 36px;
@@ -288,21 +320,23 @@ onMounted(() => {
   font-weight: 700;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
+
 .user-label {
   color: var(--text-light);
   font-size: 14px;
 }
 
-/* ======= Main chat ======= */
 .chat-main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: #151a22; /* un poco más claro que bg-darker para contraste */
+  background: #151a22;
 }
 
 .chat-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -310,6 +344,7 @@ onMounted(() => {
   background: #0f141b;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
+
 .chat-header h1 {
   margin: 0;
   font-size: 16px;
@@ -325,92 +360,13 @@ onMounted(() => {
   border: 0;
   background: linear-gradient(to bottom right, var(--color-primary), var(--color-secondary));
   color: #000;
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: filter 0.2s;
 }
 
-/* contenido scrollable */
-.chat-messages {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px;
-  background: #12161d;
-}
-
-/* Bienvenida centrada como en el mock */
-.empty-chat {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 10px;
-}
-.empty-chat .logo {
-  width: min(260px, 60%);
-  height: auto;
-  opacity: 0.95;
-}
-
-/* Mensajería (cuando sí haya chat) */
-.message {
-  max-width: 62%;
-  padding: 12px 16px;
-  border-radius: 10px;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.message-foreign {
-  align-self: flex-start;
-  background: var(--color-primary);
-  color: #000;
-}
-.message-local {
-  align-self: flex-end;
-  background: var(--color-secondary);
-  color: #000;
-}
-
-.chat-input-section {
-  padding: 14px 18px;
-  background: #0f141b;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.message-form {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* ======= Responsive (mobile) ======= */
-@media (max-width: 768px) {
-  .container {
-    height: 92vh;
-  }
-  .back-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .sidebar,
-  .chat-main {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    transition: transform 0.28s ease;
-  }
-  .chat-main {
-    transform: translateX(100%);
-  }
-  .container.chat-active .sidebar {
-    transform: translateX(-100%);
-  }
-  .container.chat-active .chat-main {
-    transform: translateX(0);
-  }
-}
-.chat-header {
-  position: relative;
+.back-btn:hover {
+  filter: brightness(1.1);
 }
 
 .logout-btn {
@@ -430,11 +386,110 @@ onMounted(() => {
     filter 0.2s ease,
     transform 0.2s ease;
 }
+
 .logout-btn:hover {
   filter: brightness(1.05);
   transform: translateY(-50%) translateY(-1px);
 }
+
 .logout-btn:active {
   transform: translateY(-50%) scale(0.98);
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  background: #12161d;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.empty-chat {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.message {
+  max-width: 62%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  word-wrap: break-word;
+}
+
+.message-foreign {
+  align-self: flex-start;
+  background: var(--color-primary);
+  color: #000;
+}
+
+.message-local {
+  align-self: flex-end;
+  background: var(--color-secondary);
+  color: #000;
+}
+
+.message-meta {
+  display: block;
+  font-size: 10px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+
+.chat-input-section {
+  padding: 14px 18px;
+  background: #0f141b;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.message-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.message-input {
+  flex: 1;
+}
+
+@media (max-width: 768px) {
+  .container {
+    height: 92vh;
+  }
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar,
+  .chat-main {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.28s ease;
+  }
+
+  .chat-main {
+    transform: translateX(100%);
+  }
+
+  .container.chat-active .sidebar {
+    transform: translateX(-100%);
+  }
+
+  .container.chat-active .chat-main {
+    transform: translateX(0);
+  }
 }
 </style>

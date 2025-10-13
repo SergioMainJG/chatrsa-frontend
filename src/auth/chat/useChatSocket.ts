@@ -1,12 +1,13 @@
-// src/composables/useChatSocket.ts
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { ensureSocket, getSocket } from '@/services/socket'
-import type { Message } from '@/types/message.types'
+// src/auth/chat/useChatSocket.ts
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useChatStore } from '@/store/chat'
+import { ensureSocket, onMessage, offMessage, sendMessage } from '@/services/socket'
 import type {
   OnlineUsersResponse,
   PendingMessagesResponse,
   NewMessageResponse,
-  GetOnlineUsersRequest,
+  MessageAckResponse,
+  ConnectionResponse,
 } from '@/types/message.types'
 import { encryptWithPublicKey, decryptWithPrivateKey } from '@/auth/chat/useCrypto'
 
@@ -16,141 +17,187 @@ type MyPrivateKeyProvider = () => Promise<string | null>
 export function useChatSocket(opts: {
   token: string
   baseUrl?: string
-  initialMessages?: Message[]
   myName: string
   resolvePeerPublicKey: KeyResolver
   getMyPrivateKey: MyPrivateKeyProvider
 }) {
-  const onlineUsers = ref<string[]>([])
+  const store = useChatStore()
   const search = ref('')
-  const selectedUser = ref<string | null>(null)
-  const threads = ref<Record<string, Message[]>>({})
 
-  if (opts.initialMessages?.length) {
-    for (const m of opts.initialMessages) {
-      const other = m.from === opts.myName ? (m.to || '') : (m.from || '')
-      if (!other) continue
-        ; (threads.value[other] ||= []).push(m)
-    }
+  function handleConnect() {
+    console.log('🎉 Socket connected')
+    store.setConnected(true)
   }
 
-  const filteredUsers = computed(() => {
-    const q = search.value.trim().toLowerCase()
-    return onlineUsers.value
-      .filter(u => u !== opts.myName)
-      .filter(u => !q || u.toLowerCase().includes(q))
-  })
-
-  const currentThread = computed<Message[]>(() => {
-    if (!selectedUser.value) return []
-    return threads.value[selectedUser.value] ?? []
-  })
-
-  function selectUser(u: string) {
-    selectedUser.value = u
-    if (!threads.value[u]) threads.value[u] = []
+  function handleDisconnect() {
+    console.log('👋 Socket disconnected')
+    store.setConnected(false)
   }
 
-  function refreshOnlineUsers() {
-    const s = getSocket()
-    const payload = { type: 'get_online_users' } as const
-    if (s?.connected) {
-      s.emit('get_online_users', payload as any)
-    } else if (s) {
-      const once = () => { s.off('connect', once); s.emit('get_online_users', payload as any) }
-      s.on('connect', once)
-    }
+  function pickUserName(u: any): string | null {
+    if (typeof u === 'string') return u
+    if (!u || typeof u !== 'object') return null
+    // tolera distintas formas que pueda mandar el backend
+    return u.userName ?? u.username ?? u.name ?? null
   }
 
-  function onVisibilityChange() {
-    if (document.visibilityState === 'visible') refreshOnlineUsers()
+  async function handleOnlineUsers(data: OnlineUsersResponse | any) {
+    // data.users puede ser string[] o array de objetos
+    const names = Array.isArray(data?.users)
+      ? data.users
+        .map((u: any) => pickUserName(u))
+        .filter((v: string | null): v is string => Boolean(v))
+      : []
+
+    // quita al usuario actual, deduplica y ordena
+    const users = [...new Set(names.filter(n => n !== opts.myName))].sort(
+      (a, b) => a.localeCompare(b)
+    )
+
+    store.setOnlineUsers(users)
   }
 
-  onMounted(() => {
-    const s = ensureSocket(opts.token, opts.baseUrl)
+  async function handlePendingMessages(data: PendingMessagesResponse) {
+    console.log('📬 Pending messages:', data.count)
 
-    s.on('connect', () => {
-      refreshOnlineUsers()
-      s.emit('get_pending_messages', { type: 'get_pending_messages' } as any)
-    })
-    s.io.on('reconnect', () => refreshOnlineUsers())
-
-    s.on('online_users', (msg: OnlineUsersResponse) => {
-      onlineUsers.value = msg.users || []
-    })
-
-    s.on('pending_messages', async (msg: PendingMessagesResponse) => {
-      for (const m of msg.messages) {
-        if (m.content) {
-          try {
-            const myPriv = await opts.getMyPrivateKey()
-            if (myPriv) m.content = await decryptWithPrivateKey(myPriv, m.content)
-          } catch { }
-        }
-        const peer = m.from === opts.myName ? (m.to || '') : (m.from || '')
-        if (!peer) continue
-          ; (threads.value[peer] ||= []).push(m)
-      }
-    })
-
-    s.on('new_message', async (msg: NewMessageResponse) => {
-      const peer = msg.from === opts.myName ? msg.to : msg.from
-      if (!peer) return
+    for (const msg of data.messages) {
       let content = msg.content
+
+      // Descifrar el contenido si es necesario
+      if (content) {
+        try {
+          const myPriv = await opts.getMyPrivateKey()
+          if (myPriv) {
+            content = await decryptWithPrivateKey(myPriv, content)
+          }
+        } catch (error) {
+          console.error('❌ Error decrypting message:', error)
+        }
+      }
+
+      const peer = msg.from === opts.myName ? (msg.to || '') : (msg.from || '')
+      if (!peer) continue
+
+      store.addMessage(peer, {
+        ...msg,
+        content,
+      })
+    }
+  }
+
+  async function handleNewMessage(data: NewMessageResponse) {
+    console.log('💬 New message from:', data.from)
+
+    const peer = data.from === opts.myName ? data.to : data.from
+    if (!peer) return
+
+    let content = data.content
+
+    // Descifrar si es un mensaje recibido
+    if (data.from !== opts.myName) {
       try {
         const myPriv = await opts.getMyPrivateKey()
-        if (myPriv) content = await decryptWithPrivateKey(myPriv, content)
-      } catch { }
-      ; (threads.value[peer] ||= []).push({
-        from: msg.from, to: msg.to, content, timestamp: msg.timestamp, id: msg.messageId,
-      })
-    })
-
-    document.addEventListener('visibilitychange', onVisibilityChange)
-  })
-
-  onBeforeUnmount(() => {
-    const s = getSocket()
-    if (s) {
-      s.off('connect')
-      s.off('online_users')
-      s.off('pending_messages')
-      s.off('new_message')
+        if (myPriv) {
+          content = await decryptWithPrivateKey(myPriv, content)
+        }
+      } catch (error) {
+        console.error('❌ Error decrypting message:', error)
+      }
     }
-    document.removeEventListener('visibilitychange', onVisibilityChange)
-  })
+
+    store.addMessage(peer, {
+      id: data.messageId,
+      from: data.from,
+      to: data.to,
+      content,
+      timestamp: data.timestamp,
+    })
+  }
+
+  function handleAck(data: MessageAckResponse) {
+    console.log('✅ Message ACK:', data.status, data.delivered ? 'delivered' : 'saved')
+  }
+
+  function handleError(data: any) {
+    console.error('❌ WebSocket error:', data)
+  }
 
   async function send(text: string) {
-    if (!selectedUser.value || !text) return
-    const s = getSocket()
-    if (!s) return
+    if (!store.selectedUser || !text) return
+
     let payload = text
+
+    // Cifrar el mensaje
     try {
-      const pubPem = await opts.resolvePeerPublicKey(selectedUser.value)
-      if (pubPem) payload = await encryptWithPublicKey(pubPem, text)
-    } catch { }
+      const pubPem = await opts.resolvePeerPublicKey(store.selectedUser)
+      if (pubPem) {
+        payload = await encryptWithPublicKey(pubPem, text)
+      }
+    } catch (error) {
+      console.error('❌ Error encrypting message:', error)
+    }
 
     const now = new Date().toISOString()
-    s.emit('send_message', {
+
+    // Enviar al servidor
+    sendMessage({
       type: 'send_message',
-      to: selectedUser.value,
+      to: store.selectedUser,
       content: payload,
       timestamp: now,
     })
 
-      ; (threads.value[selectedUser.value] ||= []).push({
-        from: opts.myName, to: selectedUser.value, content: text, timestamp: now,
-      })
+    // Agregar a la UI localmente (texto plano)
+    store.addMessage(store.selectedUser, {
+      from: opts.myName,
+      to: store.selectedUser,
+      content: text, // Mostrar texto plano en la UI local
+      timestamp: now,
+    })
   }
+
+  function refreshOnlineUsers() {
+    sendMessage({ type: 'get_online_users' })
+  }
+
+  function onVisibilityChange() {
+    if (document.visibilityState === 'visible' && store.isConnected) {
+      refreshOnlineUsers()
+    }
+  }
+
+  onMounted(() => {
+    // Conectar WebSocket
+    ensureSocket(opts.token, opts.baseUrl)
+
+    // Registrar handlers
+    onMessage('connect', handleConnect)
+    onMessage('disconnect', handleDisconnect)
+    onMessage('online_users', handleOnlineUsers)
+    onMessage('pending_messages', handlePendingMessages)
+    onMessage('new_message', handleNewMessage)
+    onMessage('ack', handleAck)
+    onMessage('error', handleError)
+
+    // Detectar cuando la página vuelve a estar visible
+    document.addEventListener('visibilitychange', onVisibilityChange)
+  })
+
+  onBeforeUnmount(() => {
+    // Limpiar handlers
+    offMessage('connect', handleConnect)
+    offMessage('disconnect', handleDisconnect)
+    offMessage('online_users', handleOnlineUsers)
+    offMessage('pending_messages', handlePendingMessages)
+    offMessage('new_message', handleNewMessage)
+    offMessage('ack', handleAck)
+    offMessage('error', handleError)
+
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+  })
 
   return {
     search,
-    onlineUsers,
-    filteredUsers,
-    selectedUser,
-    currentThread,
-    threads,
-    selectUser,
     send,
     refreshOnlineUsers,
   }
